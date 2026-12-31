@@ -189,6 +189,11 @@ def _genre_score(current: Any, candidate: Any) -> tuple[float, str | None]:
     return 0.0, None
 
 
+def _year_value(value: Any) -> int:
+    match = re.search(r"\d{4}", str(value or ""))
+    return int(match.group(0)) if match else 0
+
+
 def _playable(location: Any) -> bool:
     try:
         return bool(location) and os.path.isfile(str(location))
@@ -296,6 +301,8 @@ class LiveTracker:
                 COALESCE(l.key, '') AS key,
                 COALESCE(l.rating, 0) AS rating,
                 COALESCE(l.timesplayed, 0) AS timesplayed,
+                COALESCE(l.datetime_added, '') AS datetime_added,
+                COALESCE(l.year, '') AS year,
                 tl.location AS location
             FROM library l
             JOIN track_locations tl ON tl.id = l.location
@@ -313,6 +320,8 @@ class LiveTracker:
                 "camelot": _camelot_label(row["key"]),
                 "rating": int(row["rating"] or 0),
                 "timesplayed": int(row["timesplayed"] or 0),
+                "datetime_added": str(row["datetime_added"] or ""),
+                "year": str(row["year"] or ""),
                 "location": str(row["location"] or ""),
             }
             for row in rows
@@ -401,6 +410,9 @@ class LiveTracker:
                 + bpm_score * 0.20
                 + key_score * 0.25
             )
+            bpm_delta = 0.0
+            if current["bpm"] > 0 and candidate["bpm"] > 0:
+                bpm_delta = round(candidate["bpm"] - current["bpm"], 2)
             reasons: list[str] = []
             if history_count:
                 reasons.append(f"History/Setlist: {history_count}× danach")
@@ -423,21 +435,44 @@ class LiveTracker:
                     "camelot": candidate["camelot"],
                     "rating": candidate["rating"],
                     "score": round(score, 4),
+                    "genreScore": round(genre_score, 4),
+                    "bpmScore": round(bpm_score, 4),
+                    "keyScore": round(key_score, 4),
+                    "historyScore": round(history_score, 4),
+                    "bpmDelta": bpm_delta,
                     "reasons": reasons,
+                    "datetimeAdded": str(candidate.get("datetime_added") or ""),
+                    "year": str(candidate.get("year") or ""),
                     "location": candidate["location"],
                 }
             )
+        def newer_year(item: dict[str, Any]) -> int:
+            year = _year_value(item.get("year"))
+            return year or _year_value(item.get("datetimeAdded"))
+
         scored.sort(
             key=lambda item: (
-                -float(item["score"]),
-                -int(item["rating"]),
-                -int(item["id"]),
-            )
+                int(item["rating"]),
+                int(item["id"]),
+            ),
+            reverse=True,
         )
+        scored.sort(
+            key=lambda item: (
+                newer_year(item),
+                str(item.get("datetimeAdded") or ""),
+            ),
+            reverse=True,
+        )
+        scored.sort(key=lambda item: float(item["score"]), reverse=True)
         playable: list[dict[str, Any]] = []
         for item in scored[:80]:
             if _playable(item["location"]):
-                item = {key: value for key, value in item.items() if key != "location"}
+                item = {
+                    key: value
+                    for key, value in item.items()
+                    if key not in {"location", "datetimeAdded", "year"}
+                }
                 playable.append(item)
             if len(playable) >= MAX_SMART_SUGGESTIONS:
                 break

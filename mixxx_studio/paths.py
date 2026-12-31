@@ -12,7 +12,7 @@ from pathlib import Path
 APP_NAME = "Toolbox4Mixxx"
 APP_SLUG = "Toolbox4Mixxx"
 LEGACY_APP_SLUG = "MixxxStudio"
-VERSION = "0.10.0"
+VERSION = "1.0.0"
 ROUTES = ("dashboard", "insights", "live", "export", "library", "genres", "sync", "settings")
 
 APP_ROOT = Path(__file__).resolve().parent.parent

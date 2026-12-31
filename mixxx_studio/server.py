@@ -430,7 +430,10 @@ class AppState:
                 if current is None or current.get("id") != job["id"]:
                     return
                 current["message"] = message
-                current["progress"].append(message)
+                if not current["progress"] or current["progress"][-1] != message:
+                    current["progress"].append(message)
+                if len(current["progress"]) > 24:
+                    current["progress"] = current["progress"][-24:]
 
         def work() -> None:
             try:

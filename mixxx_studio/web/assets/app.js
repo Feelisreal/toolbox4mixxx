@@ -3755,6 +3755,23 @@
     `;
   }
 
+  function matchClass(score) {
+    const value = Number(score);
+    if (!Number.isFinite(value) || value <= 0) return 'match-none';
+    if (value >= 0.995) return 'match-perfect';
+    if (value >= 0.75) return 'match-good';
+    if (value >= 0.5) return 'match-ok';
+    if (value >= 0.25) return 'match-weak';
+    return 'match-none';
+  }
+
+  function bpmArrow(delta) {
+    const value = Number(delta) || 0;
+    if (Math.abs(value) < 0.05) return '';
+    const direction = value > 0 ? 'up' : 'down';
+    return `<span class="bpm-arrow ${direction}" aria-hidden="true">${icon('arrow-right')}</span>`;
+  }
+
   function renderLive() {
     const meta = ROUTE_META.live;
     const live = state.live;
@@ -3860,10 +3877,20 @@
       ? suggestions
           .map((item, index) => {
             const candidateKey = keyDisplayLabel(item.key, item.camelot);
+            const bpmDelta =
+              item.bpmDelta != null
+                ? Number(item.bpmDelta)
+                : Number(item.bpm) - Number(current.bpm);
             const tags = [
-              item.genre ? `<span class="tag">${esc(item.genre)}</span>` : '',
-              item.bpm > 0 ? `<span class="tag">${esc(fmtBpm(item.bpm))} BPM</span>` : '',
-              candidateKey ? `<span class="tag" title="Camelot-Tonart">${esc(candidateKey)}</span>` : '',
+              item.genre
+                ? `<span class="tag ${matchClass(item.genreScore)}">${esc(item.genre)}</span>`
+                : '',
+              item.bpm > 0
+                ? `<span class="tag ${matchClass(item.bpmScore)}">${esc(fmtBpm(item.bpm))} BPM${bpmArrow(bpmDelta)}</span>`
+                : '',
+              candidateKey
+                ? `<span class="tag ${matchClass(item.keyScore)}" title="Camelot-Tonart">${esc(candidateKey)}</span>`
+                : '',
             ].filter(Boolean).join('');
             const reasons = (item.reasons || [])
               .map((reason) => `<span class="reason-chip">${esc(reason)}</span>`)
@@ -4014,9 +4041,6 @@
     const job = state.syncView.job;
     if (!job) return '';
     if (job.state === 'running') {
-      const steps = (job.progress || [])
-        .map((step) => `<li>${icon('check')}<span>${esc(step)}</span></li>`)
-        .join('');
       return `
         <section class="card sync-progress-card">
           <div class="sync-progress-head">
@@ -4026,7 +4050,6 @@
               <p class="card-subtitle">${esc(job.message || 'Bitte warten …')}</p>
             </div>
           </div>
-          ${steps ? `<ul class="sync-progress-list">${steps}</ul>` : ''}
         </section>
       `;
     }
@@ -6147,7 +6170,7 @@
               </span>
               <div>
                 <strong>Toolbox4Mixxx</strong>
-                <span>Version ${esc(state.app ? state.app.version : '0.9.0')} · Schema ${esc(state.settings.version || '–')}</span>
+                <span>Version ${esc(state.app ? state.app.version : '1.0.0')} · Schema ${esc(state.settings.version || '–')}</span>
               </div>
             </div>
           </div>

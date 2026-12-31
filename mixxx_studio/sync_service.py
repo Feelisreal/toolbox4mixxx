@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import errno
 import hashlib
 import json
 import os
@@ -10,6 +11,7 @@ import shutil
 import socket
 import sqlite3
 import sys
+import time
 import urllib.parse
 import uuid
 import zipfile
@@ -402,7 +404,7 @@ def _collect_local_files(
                 add_file(path, f"{ANALYSIS_DIR}/{relative.as_posix()}", "analysis")
                 found = True
                 seen += 1
-                if progress and seen % 100 == 0:
+                if progress and seen % 1000 == 0:
                     progress(f"Waveform-Analyse: {seen} Dateien gesammelt …")
             if not found:
                 warnings.append("analysis/ enthält keine Dateien und wird nicht gesichert.")
@@ -540,14 +542,65 @@ def _build_manifest(
     }
 
 
+def _publish_bundle(source: Path, target: Path) -> None:
+    """Move a finished package into place without exposing a partial file.
+
+    The archive is always assembled outside the sync folder.  If another
+    application (typically a cloud client) briefly holds the destination open,
+    wait a little instead of failing immediately.  Moving across volumes is
+    handled by a short local copy to a hidden sibling file first.
+    """
+    target.parent.mkdir(parents=True, exist_ok=True)
+    last_error: OSError | None = None
+    cross_device = False
+    for attempt in range(12):
+        try:
+            os.replace(source, target)
+            return
+        except OSError as exc:
+            last_error = exc
+            cross_device = (
+                getattr(exc, "winerror", None) == 17 or exc.errno == errno.EXDEV
+            )
+            if cross_device:
+                break
+            if not isinstance(exc, PermissionError):
+                raise
+            time.sleep(0.15 * (attempt + 1))
+    if cross_device:
+        fallback = target.parent / f".{target.name}.{uuid.uuid4().hex}.copy"
+        try:
+            shutil.copy2(source, fallback)
+            for attempt in range(12):
+                try:
+                    os.replace(fallback, target)
+                    return
+                except PermissionError as exc:
+                    last_error = exc
+                    time.sleep(0.15 * (attempt + 1))
+        finally:
+            try:
+                fallback.unlink()
+            except OSError:
+                pass
+    raise SyncError(
+        "Das Sync-Paket konnte nicht in den Sync-Ordner übernommen werden, "
+        "weil die Datei gerade von einem anderen Programm verwendet wird. "
+        "Bitte den Sync kurz pausieren und erneut versuchen."
+    ) from last_error
+
+
 def _write_bundle(
     target: Path,
     files: list[dict[str, Any]],
     manifest: dict[str, Any],
     progress: Progress | None = None,
+    staging_dir: Path | None = None,
 ) -> None:
     target.parent.mkdir(parents=True, exist_ok=True)
-    temporary = target.parent / f".{target.name}.{uuid.uuid4().hex}.tmp"
+    staging = staging_dir or target.parent
+    staging.mkdir(parents=True, exist_ok=True)
+    temporary = staging / f".{target.name}.{uuid.uuid4().hex}.tmp"
     try:
         with zipfile.ZipFile(
             temporary, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6
@@ -565,7 +618,7 @@ def _write_bundle(
                 else:
                     archive.write(entry["source"], arcname=entry["archive"])
                 if progress and (
-                    index == 1 or index % 100 == 0 or index == len(files)
+                    index == 1 or index % 1000 == 0 or index == len(files)
                 ):
                     progress(f"Dateien werden gepackt … {index}/{len(files)}")
             archive.writestr(
@@ -576,7 +629,7 @@ def _write_bundle(
             bad = archive.testzip()
             if bad is not None:
                 raise SyncError(f"Das geschriebene Paket ist beschädigt ({bad}).")
-        os.replace(temporary, target)
+        _publish_bundle(temporary, target)
     finally:
         try:
             temporary.unlink()
@@ -1119,7 +1172,13 @@ def save_to_folder(
             sampler_mapping=sampler_mapping,
             included_components=included,
         )
-        _write_bundle(target, files, manifest, progress=progress)
+        _write_bundle(
+            target,
+            files,
+            manifest,
+            progress=progress,
+            staging_dir=temp_dir,
+        )
     if progress:
         progress("Paket wird geprüft …")
     loaded = read_bundle(folder_path)
@@ -1184,7 +1243,13 @@ def _rollback_archive(
                 + uuid.uuid4().hex[:6]
                 + ".zip"
             )
-        _write_bundle(target, files, manifest, progress=progress)
+        _write_bundle(
+            target,
+            files,
+            manifest,
+            progress=progress,
+            staging_dir=temp_dir,
+        )
         return target
 
 

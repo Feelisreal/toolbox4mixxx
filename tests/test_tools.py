@@ -233,6 +233,54 @@ class SyncToolsTests(BaseToolsTest):
         partial_manifest = sync_service.read_bundle(partial)[0]
         self.assertEqual(set(partial_manifest["components"]), {"database", "settings"})
 
+    def test_bundle_is_assembled_outside_sync_folder(self) -> None:
+        folder = self.base / "Sync"
+        folder.mkdir()
+        captured: dict[str, Path] = {}
+        publish = sync_service._publish_bundle
+
+        def record_publish(source: Path, target: Path) -> None:
+            captured["source"] = Path(source)
+            captured["target"] = Path(target)
+            publish(source, target)
+
+        messages: list[str] = []
+        with patch.object(sync_service, "_publish_bundle", side_effect=record_publish):
+            save_to_folder(
+                folder,
+                sync_service.default_selection(),
+                progress=messages.append,
+            )
+        self.assertNotEqual(captured["source"].parent, folder)
+        self.assertEqual(captured["target"], folder / BUNDLE_NAME)
+        self.assertEqual(
+            sorted(path.name for path in folder.iterdir()),
+            [BUNDLE_NAME],
+        )
+        self.assertLess(len(messages), 30)
+
+    def test_publish_bundle_retries_transient_file_lock(self) -> None:
+        source = self.base / "incoming.zip"
+        target = self.base / "target.zip"
+        source.write_bytes(b"package")
+        replace = os.replace
+        calls = 0
+
+        def flaky_replace(src, dst):
+            nonlocal calls
+            calls += 1
+            if calls < 3:
+                raise PermissionError("file is temporarily in use")
+            return replace(src, dst)
+
+        with patch.object(sync_service.os, "replace", side_effect=flaky_replace), patch.object(
+            sync_service.time, "sleep"
+        ):
+            sync_service._publish_bundle(source, target)
+        self.assertEqual(calls, 3)
+        self.assertEqual(target.read_bytes(), b"package")
+        self.assertFalse(source.exists())
+
     def test_analysis_restore_warns_without_database(self) -> None:
         folder = self.base / "Sync"
         save_to_folder(folder, sync_service.default_selection())
@@ -668,6 +716,50 @@ class LiveTests(BaseToolsTest):
         first = payload["suggestions"][0]
         self.assertIn("reasons", first)
         self.assertGreaterEqual(first["score"], 0)
+
+    def test_smart_suggestions_expose_scores_and_prefer_newer_ties(self) -> None:
+        tracker = LiveTracker()
+        current = {"genre": "House", "bpm": 124.0, "key": "8A"}
+
+        def candidate(
+            track_id: int,
+            year: str,
+            added: str,
+            rating: int,
+            *,
+            bpm: float = 124.0,
+            key: str = "8A",
+        ) -> dict:
+            return {
+                "id": track_id,
+                "artist": f"Artist {track_id}",
+                "title": f"Title {track_id}",
+                "genre": "House",
+                "bpm": bpm,
+                "key": key,
+                "camelot": key,
+                "rating": rating,
+                "timesplayed": 0,
+                "datetime_added": added,
+                "year": year,
+                "location": f"track-{track_id}.mp3",
+            }
+
+        candidates = [
+            candidate(10, "2020", "2025-01-01 00:00:00", 5),
+            candidate(11, "2025", "2024-01-01 00:00:00", 0),
+            candidate(12, "2025", "2025-06-01 00:00:00", 0, bpm=130.0, key="9A"),
+        ]
+        with patch.object(live, "_playable", return_value=True):
+            suggestions = tracker._smart_suggestions(
+                current, candidates, [], set()
+            )
+        self.assertEqual([item["id"] for item in suggestions], [11, 10, 12])
+        self.assertEqual(suggestions[0]["genreScore"], 1.0)
+        self.assertEqual(suggestions[0]["bpmScore"], 1.0)
+        self.assertEqual(suggestions[0]["keyScore"], 1.0)
+        self.assertEqual(suggestions[2]["bpmDelta"], 6.0)
+        self.assertEqual(suggestions[2]["keyScore"], 0.85)
 
     def test_setlist_transition_is_used_for_live_suggestions(self) -> None:
         connection = sqlite3.connect(self.data / "mixxxdb.sqlite")

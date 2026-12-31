@@ -2201,6 +2201,56 @@ p {
   border-radius: 0;
 }
 
+.tag.match-perfect {
+  color: var(--success-ink);
+  background: rgba(var(--success-rgb), 0.2);
+  border-color: var(--success);
+}
+
+.tag.match-good {
+  color: var(--success-ink);
+  background: rgba(var(--success-rgb), 0.12);
+  border-color: rgba(var(--success-rgb), 0.55);
+}
+
+.tag.match-ok {
+  color: var(--warning-ink);
+  background: rgba(var(--warning-rgb), 0.12);
+  border-color: rgba(var(--warning-rgb), 0.5);
+}
+
+.tag.match-weak {
+  color: var(--danger-ink);
+  background: rgba(var(--danger-rgb), 0.1);
+  border-color: rgba(var(--danger-rgb), 0.45);
+}
+
+.tag.match-none {
+  color: var(--faint);
+  background: rgba(var(--overlay-rgb), 0.02);
+  border-color: rgba(var(--overlay-rgb), 0.12);
+}
+
+.bpm-arrow {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 3px;
+  vertical-align: -1px;
+}
+
+.bpm-arrow .icon {
+  width: 10px;
+  height: 10px;
+}
+
+.bpm-arrow.up .icon {
+  transform: rotate(-45deg);
+}
+
+.bpm-arrow.down .icon {
+  transform: rotate(45deg);
+}
+
 /* Export ---------------------------------------------------------------- */
 
 .notice {
@@ -3537,30 +3587,6 @@ p {
 
 .sync-progress-head .card-subtitle {
   margin: 0;
-}
-
-.sync-progress-list {
-  display: grid;
-  gap: 7px;
-  margin: 17px 0 0;
-  padding: 0;
-  list-style: none;
-  color: var(--muted);
-  font-size: 11px;
-}
-
-.sync-progress-list li {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-}
-
-.sync-progress-list .icon {
-  flex: none;
-  width: 14px;
-  height: 14px;
-  margin-top: 1px;
-  color: var(--success-ink);
 }
 
 .sync-result .tag-list {

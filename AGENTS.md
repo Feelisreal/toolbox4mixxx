@@ -33,6 +33,11 @@ Noch **nicht** umgesetzt. Bei Gelegenheit als eigenes Projekt aufnehmen:
 - Live-Vorschläge bewerten die Tonart immer über das Camelot-Wheel
   (gleiche Tonart, ±1 gleicher Buchstabe, relative Dur-/Moll-Tonart). Keys in
   Camelot-, OpenKey- und traditioneller Schreibweise werden vorher normalisiert.
+  Genre-, BPM- und Tonart-Tags zeigen die Passung farblich (Grün = volle
+  Übereinstimmung); der BPM-Tag bekommt einen schrägen Pfeil nach oben oder
+  unten, je nachdem ob das Kandidaten-Tempo höher oder niedriger ist. Bei
+  gleicher Eignung werden neuere Songs bevorzugt (Erscheinungsjahr, danach
+  Hinzufügedatum).
 - Hauptgenres und ihre manuellen Untergenre-Zuordnungen leben in
   `settings.json` (`genreSettings`). Beim ersten Öffnen werden die zehn
   häufigsten Genres als Hauptgenres erkannt; danach bleibt die Auswahl fest, bis
@@ -61,6 +66,9 @@ Noch **nicht** umgesetzt. Bei Gelegenheit als eigenes Projekt aufnehmen:
   inklusive WAVs, Controller-Mappings und Effekt-Presets. Die Waveform-Analyse
   ist standardmäßig aktiv, kann sehr groß werden und ist an die Analyse-IDs der
   Datenbank gebunden; sie sollte zusammen mit der Datenbank übertragen werden.
+  Das Sync-Paket wird außerhalb des Sync-Ordners aufgebaut und erst fertig in
+  den Ordner übernommen, damit Cloud-Sync-Clients keine halbfertige Datei
+  hochladen. Die Fortschrittsanzeige zeigt nur den aktuellen Schritt.
   Die portablen Toolbox-Einstellungen enthalten Sprache, Theme, Funktionen,
   Hauptgenres/Zuordnungen, Startup-Auswahl und Exportoptionen; gerätespezifische
   Pfade bleiben lokal.

@@ -17,6 +17,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -125,13 +126,19 @@ def _compile_launcher(output: Path, icon: Path) -> None:
         "/reference:System.dll",
         str(ROOT / "tools" / "launcher.cs"),
     ]
-    completed = subprocess.run(command, capture_output=True, text=True)
-    if completed.returncode != 0:
-        raise SystemExit(
-            "Launcher konnte nicht kompiliert werden:\n"
-            + (completed.stdout or "")
-            + (completed.stderr or "")
-        )
+    completed = None
+    for attempt in range(6):
+        completed = subprocess.run(command, capture_output=True, text=True)
+        if completed.returncode == 0:
+            return
+        if attempt < 5:
+            time.sleep(0.5)
+    assert completed is not None
+    raise SystemExit(
+        "Launcher konnte nicht kompiliert werden:\n"
+        + (completed.stdout or "")
+        + (completed.stderr or "")
+    )
 
 
 def build(python_runtime: Path) -> None:

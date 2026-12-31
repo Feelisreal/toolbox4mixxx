@@ -14,7 +14,7 @@ Toolbox4Mixxx is a local, standalone web app for Windows. The interface follows 
 
 ## Quick start
 
-1. Download `Toolbox4Mixxx-0.10.0-windows-x64.zip` from the [latest release](https://github.com/Feelisreal/toolbox4mixxx/releases/latest) and unpack the **whole** folder.
+1. Download `Toolbox4Mixxx-1.0.0-windows-x64.zip` from the [latest release](https://github.com/Feelisreal/toolbox4mixxx/releases/latest) and unpack the **whole** folder.
 2. Start `Toolbox4Mixxx.exe`.
 3. Connect your Mixxx database on first start.
 4. Under **Rekordbox**, export your collection to Rekordbox XML.

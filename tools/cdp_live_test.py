@@ -60,6 +60,13 @@ def mutate(cdp: CDP) -> None:
         10,
         "live suggestions",
     )
+    tag_classes = cdp.evaluate(
+        "Array.from(document.querySelectorAll('.suggestion-card .tag')).map((element) => element.className)"
+    ) or []
+    if not any("match-perfect" in value for value in tag_classes):
+        raise AssertionError(f"No perfect-match tag rendered: {tag_classes}")
+    if not (cdp.evaluate("document.querySelectorAll('.suggestion-card .bpm-arrow').length") or 0):
+        raise AssertionError("No BPM direction arrow rendered")
     print("live current track:", js_bool(cdp, "Boolean(document.querySelector('.live-current'))"))
     print("suggestions:", cdp.evaluate("document.querySelectorAll('.suggestion-card').length"))
     print("history entries:", cdp.evaluate("document.querySelectorAll('.live-history-card').length"))
@@ -84,7 +91,7 @@ def mutate(cdp: CDP) -> None:
             raise AssertionError(f"Live polling too frequent: gap {gap:.2f}s")
 
     click(cdp, '.nav-item[data-nav="dashboard"]')
-    wait_selector(cdp, ".stat-card", 15)
+    wait_selector(cdp, ".dash-tile", 15)
     time.sleep(1.5)
     cdp.evaluate("performance.clearResourceTimings(); 1")
     time.sleep(6.1)
